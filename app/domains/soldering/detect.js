@@ -1,13 +1,13 @@
 /* MicroStrata domain module: SOLDERING (solder joints, IMC layers). Detection part.
  * The detection engine itself (built-in sample-3 detector + configurable layer stacks + contours + U-Net) is still in core.js.
- * This module adds the stack "Reflow series: grain contour", the default for the reflows:
+ * This module adds the stack "Reflow series: grain contour", the default for the reflows (2026-12-23):
  *  - the IMC/Ni line is smoothed in the image, so it no longer leaves the dark contact line in humps;
  *  - the solder/IMC line is the outline of the IMC region (grey of the IMC, connected to the Ni), so it can turn back under a grain
  *    or along a hole instead of making a vertical wall. */
 (function (IMC) {
 'use strict';
 const T = IMC.tools, LO = 0.35, RO_UM = 0.25;   // RO_UM: necks and specks thinner than twice this are not IMC (also removes the grey halo of black holes)
-function grainStack() { const s = IMC.stackReflow(); s.id = 'soldering-reflow-grain'; s.name = 'Reflow series: grain contour'; s.replaces = 'reflow';   // the default for the reflows since 0.6.2
+function grainStack() { const s = IMC.stackReflow(); s.id = 'soldering-reflow-grain'; s.name = 'Reflow series: grain contour'; s.replaces = 'reflow';   // the default for the reflows since 0.6.2 (Dec 23)
   s.description = 'Solder / IMC / Ni / Cu, as Reflow series, but the solder/IMC line follows the outline of the IMC grains and may turn back.';
   s.lines[0].contour = 'grain'; Object.assign(s.lines[1], { smooth: 4, abs: true }); return s; }
 // Sample 3 with the steady Cu6Sn5 / Sn line (audit F3): same built-in detector, the line half-way between its two possible positions.

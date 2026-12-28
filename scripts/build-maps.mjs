@@ -13,7 +13,7 @@ const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 const STEPS = {
   image: ['Image', ['PNG or JPG, stays', 'on your PC'], 'done'],
   setup: ['1  Set up', ['domain, stack, scale,', 'levelling, U-Net model'], 'done'],
-  view: ['2  View', ['phases, false colour,', 'edges'], 'done'],
+  view: ['2  View', ['false colour, blend,', 'weak edges'], 'done'],
   fix: ['3  Fix lines', ['redraw or shape a', 'line, check by hand'], 'done'],
   save: ['4  Save', ['thicknesses, series', 'table, CSV, PNG, zip'], 'done'],
   stacks: ['Stack editor', ['your layers, or an', 'example to start from'], 'done'],
@@ -31,7 +31,8 @@ const HISTORY = [
   ['U-Net', 'v0.5.0', ['your own model,', 'validated images'], 'done'],
   ['Contours', 'v0.6.0', ['undercuts, Shape', 'tool, outliers'], 'done'],
   ['Full screens', 'v0.6.1', ['library table,', 'Compile, SN'], 'done'],
-  ['Domains', 'v0.6.2', ['crimp, new name', 'MicroStrata'], 'done']
+  ['Domains', 'v0.6.2', ['crimp, new name', 'MicroStrata'], 'done'],
+  ['Per image', 'v0.6.3', ['settings of each', 'image kept apart'], 'done']
 ];
 const latest = HISTORY.filter(h => h[3] === 'done').at(-1)[1];
 if (latest !== 'v' + version) throw new Error(`HISTORY ends at ${latest} but package.json says ${version}: update scripts/build-maps.mjs`);

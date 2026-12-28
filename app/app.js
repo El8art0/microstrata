@@ -44,7 +44,7 @@ function loadStacks() {
   st.stacks = [IMC.stackSample3()];
   const ref = IMC.stackReflow(); st.stacks.push(local[ref.id] ? fromText(local[ref.id], ref.id) : ref); st.stacks[1].ready = true; for (const d of IMC.domainOrder) for (const x of IMC.domains[d].stacks || []) st.stacks.push(Object.assign({ domain: d }, x)); // stacks of the domain modules: read-only, never stored
   for (const id of Object.keys(local)) if (id !== ref.id) { const s = fromText(local[id], id); if (s) st.stacks.push(s); }
-  // a module stack may replace an older one as the default: listed before it, and taken once instead of it for new images. Saved work keeps its own stack.
+  // a module stack may replace an older one as the default (Dec 23: grain contour for the reflows): listed before it, and taken once instead of it for new images. Saved work keeps its own stack.
   for (let s of st.stacks.filter(x => x.replaces)) { st.stacks.splice(st.stacks.indexOf(s), 1);
     const own = st.stacks.findIndex(x => x.id === s.id); if (own >= 0) s = Object.assign(st.stacks.splice(own, 1)[0], { replaces: s.replaces, domain: s.domain }); s.ready = true;   // edited by the user (Edit…)
     const i = st.stacks.findIndex(x => x.id === s.replaces); st.stacks.splice(i < 0 ? 1 : i, 0, s);
@@ -434,7 +434,7 @@ function resultRows(im) {
     const nm = ['2  Ni', '3  Ni-side IMC', '4  Sn-rich alloy', r.aged ? '5+6  Cu-Sn IMC total' : '5  Cu-Sn IMC', 'Total Al2O3 – Cu', '5  Cu6Sn5', '6  Cu3Sn'];
     const wk = weakOf(r, 3), step = r.xUm.length > 1 ? Math.max(1, Math.round((r.xUm[1] - r.xUm[0]) * r.PX)) : 1;
     return order.map(L => { const o = { bnd: [[0, 1], [1, 2], [2, 3], r.aged ? null : [3, 4], null, [3, 5], [5, 4]][L], name: nm[L], col: pc[L] >= 0 && pc[L] != null ? hex6(IMC.PHASE_COL[pc[L]]) : null, st: S(r.thick[L]), v: r.thick[L], key: ['Ni', 'Ni_side_IMC', 'Sn_alloy', 'CuSn_IMC_total', 'total', 'Cu6Sn5', 'Cu3Sn'][L], est: false };
-      if (wk && (L === 2 || L === 3 || L === 5)) { const v = r.thick[L], keep = [], m = v.length; let nw = 0; for (let i = 0; i < m; i++) { if (wk[Math.min(r.W - 1, i * step)]) nw++; else if (Number.isFinite(v[i])) keep.push(v[i]); } o.weakPct = 100 * nw / m; o.stStrong = keep.length ? S(keep) : null; } else if (!wk && weakRated(r, 3) && (L === 2 || L === 3 || L === 5)) o.weakPct = 0; if (L === 5 && r.range5 && !(r.cont && r.cont[3])) o.range = r.range5; return o; }); }
+      if (wk && (L === 2 || L === 3 || L === 5)) { const v = r.thick[L], keep = [], m = v.length; let nw = 0; for (let i = 0; i < m; i++) { if (wk[Math.min(r.W - 1, i * step)]) nw++; else if (Number.isFinite(v[i])) keep.push(v[i]); } o.weakPct = 100 * nw / m; o.stStrong = keep.length ? S(keep) : null; } else if (!wk && weakRated(r, 3) && (L === 2 || L === 3 || L === 5)) o.weakPct = 0; if (L === 5 && r.range5 && !(r.cont && r.cont[3]) && Math.abs(r.range5[1] - r.range5[0]) >= 0.005) o.range = r.range5; /* equal positions: no range shown */ return o; }); }
   const s = im.stackSnap, nL = s.layers.length, out = [];
   const est = i => [i - 1, i].some(k => k >= 0 && k < r.b.length && r.placeholder[k].some(v => v));
   for (let i = 1; i < nL - 1; i++) { const wm = weakRow(r, i), o = { thin: s.lines[i - 1] && s.lines[i - 1].contour === 'grain' ? GRAIN_THIN_UM : THIN_UM, bnd: [i - 1, i], name: (i + 1) + '  ' + s.layers[i].name, col: s.layers[i].colour, st: S(r.thick[i]), v: r.thick[i], key: s.layers[i].name.replace(/[^A-Za-z0-9]+/g, '_'), est: est(i) };

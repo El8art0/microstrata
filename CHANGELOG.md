@@ -4,6 +4,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: `vX.
 
 ## [Unreleased]
 
+## [0.6.3] - 2026-12-28
+
+### Changed
+- New drawing of the "By El Barto" signature in the header of the app and on the banner, with a transparent background.
+
+### Fixed
+- When the two possible positions of the Cu6Sn5 line are the same, for example with a U-Net, the results no longer show a range such as
+  "between 3.97 and 3.97 µm".
+
 ## [0.6.2] - 2026-12-24
 
 ### Added
