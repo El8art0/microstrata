@@ -52,7 +52,7 @@ The app is plain JavaScript, with no framework. The interface runs in the page. 
 
 | Place | Contents |
 |---|---|
-| localStorage | Your stacks, the chosen stack, display and detection settings, and the title and texts of the report |
+| localStorage | Your stacks, the chosen stack, the last display settings, and the title and texts of the report |
 | IndexedDB, `work` | The saved work of each image, by SHA-1 |
 | IndexedDB, `img` | A copy of each image, so the library can reopen it |
 | IndexedDB, `meta` | The link to the main folder and the U-Net model |

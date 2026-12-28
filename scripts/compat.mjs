@@ -162,7 +162,7 @@ async function openWork(tag, old, r) {
   await r.step(`${tag}: new browser, old exported files`, () => fresh(async p => {
     await addStack(p, files.stack); same('stack file', await stackName(p), STACK);
     await tab(p, 'save'); await p.setInputFiles('#setIn', files.settings); await p.waitForTimeout(500);
-    const want = JSON.parse(readFileSync(files.settings, 'utf8')).params, got = await stored(p, 'imc.params'); same('settings file', Object.fromEntries(Object.keys(want).map(k => [k, got[k]])), want);
+    const want = JSON.parse(readFileSync(files.settings, 'utf8')).params, back = mkdtempSync(join(dirname(files.settings), 'back-')), got = JSON.parse(readFileSync(await download(p, '#saveSet', back), 'utf8')).params; same('settings file', Object.fromEntries(Object.keys(want).map(k => [k, got[k]])), want);
     await openImage(p); await p.setInputFiles('#annIn', files.annotations); await p.waitForTimeout(400);
     same('annotation file', await p.textContent('#annCount'), before.annotations);
     const map = join(dirname(files.training), 'labels.png'); writeFileSync(map, execFileSync('unzip', ['-p', files.training, 'labels/*.png'], { maxBuffer: 1 << 26 }));

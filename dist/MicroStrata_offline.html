@@ -3339,7 +3339,7 @@ const META_V = n => (document.querySelector(`meta[name="${n}"]`) || {}).content 
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 const st = {
   imgs: [], cur: -1, stacks: [], stackId: LS.get('imc.stackId', 'builtin-sample3'),
-  params: Object.assign(IMC.defaultParams(), LS.get('imc.params', {})),
+  params: IMC.defaultParams(), // 0.6.3: detection settings belong to each image; the app starts from the defaults
   view: Object.assign({ mode: 'image', lineW: 1, show: {}, nums: true, B: 100, C: 100, S: 100, fc: [150, 178, 176, 212], eLo: 140, eHi: 152, eSig: 2, eBands: false }, LS.get('imc.view', {})),
   barUm: 7.5, pxTyped: 0, removeGreen: true, tool: 'pan', pick: 0, draft: null, z: 1, ox: 0, oy: 0, viewCanvas: null, viewKey: '', db: null, uid: null, dl: null
 };
@@ -3349,13 +3349,14 @@ const cur = () => st.imgs[st.cur];
 const stack = () => st.stacks.find(s => s.id === st.stackId) || st.stacks[0];
 const isCustom = () => !stack().builtin;
 const saveView = () => { LS.set('imc.view', st.view); if (typeof wkSave === 'function' && cur()) wkSave(cur()); }; // the view is saved with the image's work (0.6.3)
-const saveParams = () => LS.set('imc.params', st.params);
+const saveParams = () => { if (typeof wkSave === 'function' && cur()) wkSave(cur()); }; // 0.6.3: kept with the image's work, no longer as an app-wide setting
 // Right-panel settings per image (0.6.3, owner: "the right pane must be unique to each sample"): detection params, edge options, remove green, view.
 // st.* holds the settings of the image on screen; each other image keeps its own in im.ps. Line width stays an app preference.
 // New images: detection settings from the defaults (nothing measured with another image's values); view from the last one used (display only).
-const psDefault = () => ({ params: IMC.defaultParams(), edge: { colour: false, dark: false, fc: false }, removeGreen: true, view: Object.assign({ show: {}, nums: true, B: 100, C: 100, S: 100, fc: [150, 178, 176, 212], eLo: 140, eHi: 152, eSig: 2, eBands: false }, structuredClone(LS.get('imc.view', {})), { mode: 'image', lineW: st.view.lineW }) });
-const psSnap = () => ({ params: structuredClone(st.params), edge: Object.assign({}, st.edge), removeGreen: st.removeGreen, view: structuredClone(st.view) });
-const psOf = im => !im || im === st.psOwner ? st : (im.ps || (im.ps = psDefault())); // st.psOwner: the image whose settings are in st
+const psDefault = () => ({ params: IMC.defaultParams(), edge: { colour: false, dark: false, fc: false }, removeGreen: true, view: Object.assign({ show: {}, nums: true, B: 100, C: 100, S: 100, fc: [150, 178, 176, 212], eLo: 140, eHi: 152, eSig: 2, eBands: false, weak: false }, structuredClone(LS.get('imc.view', {})), { mode: 'image', lineW: st.view.lineW }) });
+const psSnap = () => ({ params: structuredClone(st.params), edge: Object.assign({}, st.edge), removeGreen: st.removeGreen, view: Object.assign(structuredClone(st.view), { weak: !!st.view.weak }) });
+const psOf = im => !im || im === st.psOwner ? st : (im.ps || st.psSeed || (im.ps = psDefault())); /* an image being opened, not yet shown, reads the batch settings without keeping them */ // st.psOwner: the image whose settings are in st
+const imStack = im => (im && st.stacks.find(x => x.id === im.stackId)) || stack();
 const psView = v => { const o = structuredClone(v); delete o.lineW; delete o.mode; return o; }; // view mode is not saved: an image opens on the picture
 function psLoad(ps) { st.params = structuredClone(ps.params); st.edge = Object.assign({}, ps.edge); st.removeGreen = ps.removeGreen; const lw = st.view.lineW; st.view = Object.assign(structuredClone(ps.view), { lineW: lw }); if (typeof psUi === 'function') psUi(); }
 
@@ -3404,9 +3405,10 @@ function stackChanged(run) {
   if (run) { const im = cur(); if (im) { im.corr = []; im.unetCorr = null; if (UN.method === 'unet' && unetOk(s)) im.wantUnet = true; analyse(im); } if (typeof unetUi === 'function' && $('detMethod')) unetUi(); }
 }
 // Edge-search options (0.6.2 test, off by default): colour = a* step next to the grey; dark = no reward on pores + weak stretches bridged smoothly.
-st.edge = Object.assign({ colour: false, dark: false, fc: false }, LS.get('imc.edge', {}));
+if (LS.get('imc.edge.legacy', null) == null) LS.set('imc.edge.legacy', LS.get('imc.edge', {})); // the single app-wide edge setting of 0.6.2, frozen once: used for work saved before 0.6.3
+st.edge = { colour: false, dark: false, fc: false };
 function edgeUi() { $('edgeCol').checked = !!st.edge.colour; $('edgeDark').checked = !!st.edge.dark; $('edgeFc').checked = !!st.edge.fc; document.querySelectorAll('#edgeSeg button').forEach(b => b.classList.toggle('on', !!st.edge[b.dataset.e])); }
-function edgeSet(e) { st.edge = { colour: !!e.colour, dark: !!e.dark, fc: !!e.fc }; LS.set('imc.edge', st.edge); edgeUi(); schedule(); }
+function edgeSet(e) { st.edge = { colour: !!e.colour, dark: !!e.dark, fc: !!e.fc }; edgeUi(); schedule(); }
 function lineNames() { if (!isCustom()) { const r = cur() && cur().res; return IMC.BOUNDARY_NAMES.map((n, k) => ({ k, n, c: BCOL[k], hide: k === 5 && r && r.kind === 'builtin' && !r.aged })); }
   const s = stack(); return s.lines.map((l, k) => ({ k, n: IMC.lineName(s, k), c: LINE_PAL[k % LINE_PAL.length], hand: l.cue === 'MANUAL' })); }
 function renderLineLists() {
@@ -3475,7 +3477,7 @@ async function edSave() {
   if (!ed.s.id || ed.isNew) ed.s.id = 'u' + Date.now().toString(36);
   const s = ed.s; if (s.id === 'reflow') s.ready = true;
   const i = st.stacks.findIndex(x => x.id === s.id); if (i >= 0) st.stacks[i] = s; else st.stacks.push(s);
-  await persistStack(s); st.stackId = s.id; $('edModal').classList.remove('on'); renderStackSel(); if (cur()) cur().stackChosen = true; stackChanged(true); toast('Stack saved');
+  await persistStack(s); st.stackId = s.id; if (cur()) cur().stackId = s.id; $('edModal').classList.remove('on'); renderStackSel(); if (cur()) cur().stackChosen = true; stackChanged(true); toast('Stack saved');
 }
 
 // ------------------------------------------------------------------ images
@@ -3488,7 +3490,7 @@ const recDomain = r => (r && r.domain && DOMAINS[r.domain]) ? r.domain : r && /^
 $('domBtns').innerHTML = Object.entries(DOMAINS).map(([k, v]) => `<button data-d="${k}"><b>${v.toUpperCase()}</b><span>${DOM_NOTE[k] || 'No automatic detection yet: view, annotate'}</span></button>`).join('');
 $('domSel').innerHTML = Object.entries(DOMAINS).map(([k, v]) => `<option value="${k}">${v}${DETECT(k) ? '' : ' (no detection yet)'}</option>`).join('');
 $('domSel').onchange = e => { const im = cur(); if (!im) return; im.domain = e.target.value; LS.set('imc.domain', im.domain);
-  if (DETECT(im.domain)) { im.err = ''; const id = domainStack(im.domain, st.stackId); if (id !== st.stackId) { st.stackId = id; $('stackSel').value = id; } im.stackChosen = true; domainUi(); stackChanged(true); analyse(im); }
+  if (DETECT(im.domain)) { im.err = ''; const id = domainStack(im.domain, st.stackId); if (id !== st.stackId) { st.stackId = id; $('stackSel').value = id; } im.stackId = id; im.stackChosen = true; domainUi(); stackChanged(true); analyse(im); }
   else { im.res = null; im.err = `${DOMAINS[im.domain]}: no automatic detection yet. You can view, zoom and annotate this image; say what to measure and it will be added.`; domainUi(); st.viewKey = ''; refreshView(); updateAll(); wkSave(im); } renderThumbs(); };
 function askDomain(n) { return new Promise(res => { const m = $('domModal'), last = LS.get('imc.domain', 'soldering');
   $('domText').textContent = `${n} image${n > 1 ? 's' : ''} to open. Choose the domain: the right panel is adapted to it. Images already processed keep their own domain.`;
@@ -3500,7 +3502,9 @@ function domainStack(d, id) { // a stack that fits the domain: a module's own pr
   if (stackDom(id) !== 'soldering' || !st.stacks.some(s => s.id === id)) { const l = LS.get('imc.stackSolder', 'builtin-sample3'); return st.stacks.some(s => s.id === l && stackDom(l) === 'soldering') ? l : 'builtin-sample3'; } return id; }
 function domainUi() { const im = cur(), d = im ? im.domain || 'soldering' : null; $('domSel').value = d || LS.get('imc.domain', 'soldering'); $('domSel').disabled = !im; $('stackSec').hidden = !!d && !DETECT(d); $('domNote').textContent = d ? (DOM_NOTE[d] || 'No automatic detection for this domain yet.') : ''; if (im && !im.busy) setState(im.err || (im.res ? 'Done' : ''), false, !!im.err && DETECT(d)); for (const k of IMC.domainOrder) document.body.classList.toggle('dom-' + k, d === k); document.body.classList.toggle('dom-none', !!d && !DETECT(d));
   const sel = $('stackSel'); if (sel) for (const o of sel.options) o.hidden = !!d && stackDom(o.value) !== d; }
-async function openFiles(files, noAsk) {
+// Settings chosen while no image is open (Set up, Load settings…) go to every image without its own settings opened in that batch (0.6.3).
+async function openFiles(files, noAsk) { if (!st.psOwner) st.psSeed = psSnap(); try { return await openFiles0(files, noAsk); } finally { st.psSeed = null; } }
+async function openFiles0(files, noAsk) {
   const nImg = [...files].filter(f => f.type.startsWith('image/') && !/\.(imcwork|json)$/i.test(f.name)).length; let dom = null;
   if (nImg && !noAsk) { dom = await askDomain(nImg); if (!dom) return; }
   for (const f of files) {
@@ -3517,11 +3521,11 @@ async function openFiles(files, noAsk) {
     im.hadImg = !!(await imgGet(im.sha1)); if (!im.hadImg) imgPut(im.sha1, f.name, f.type, f);
     let prev = await wkGet(im.sha1); { const fr = await folderRec(im.sha1); if (fr && (!prev || fr.savedAt > prev.savedAt)) { if (prev && !sameWork(prev, fr)) im.setAside = prev; prev = fr; } } if (prev) { im.openRec = JSON.parse(JSON.stringify(prev)); await wkApply(im, prev); im.wasKnown = prev.savedAt; toast(`${f.name}: recognised, restoring ${wkSummary(prev)}`); }
     im.domain = prev ? recDomain(prev) : (dom || 'soldering'); if (DETECT(im.domain)) im.stackId = domainStack(im.domain, im.stackId);
-    im.restored = true; im.openSig = closeSig(im); await folderMeet(im); if (UN.method === 'unet' && !im.unetCorr && unetOk(stack())) im.wantUnet = true;
+    im.restored = true; im.openSig = closeSig(im); await folderMeet(im); im.method = im.unetCorr ? 'unet' : UN.method; if (UN.method === 'unet' && !im.unetCorr && unetOk(imStack(im))) im.wantUnet = true;
     st.imgs.push(im); renderThumbs(); select(st.imgs.length - 1); if (DETECT(im.domain)) analyse(im); else { im.err = `${DOMAINS[im.domain]}: no automatic detection yet. You can view, zoom and annotate this image; say what to measure and it will be added.`; setState(im.err, false); updateAll(); }
   }
 }
-function select(i) { if (typeof annCommit === 'function') { annCommit(); ann.sel = -1; } st.pend = []; { const old = st.psOwner, nw = st.imgs[i]; if (nw !== old) { if (old && st.imgs.includes(old)) old.ps = psSnap(); if (nw) psLoad(nw.ps || (nw.ps = psDefault())); st.psOwner = nw || null; } } st.cur = i; const im = cur(); st.draft = null; st.viewKey = ''; st.viewCanvas = null; $('empty').style.display = im ? 'none' : '';
+function select(i) { if (typeof annCommit === 'function') { annCommit(); ann.sel = -1; } st.pend = []; { const old = st.psOwner, nw = st.imgs[i]; if (nw !== old) { if (old && st.imgs.includes(old)) old.ps = psSnap(); if (nw) { if (!nw.ps) nw.ps = st.psSeed ? structuredClone(st.psSeed) : old ? psDefault() : psSnap(); psLoad(nw.ps); } else psLoad(psDefault()); st.psOwner = nw || null; if (nw && nw.method && typeof UN !== 'undefined') UN.method = nw.method; } } /* no image left: back to the defaults; detection method: the one this image used */ st.cur = i; const im = cur(); st.draft = null; st.viewKey = ''; st.viewCanvas = null; $('empty').style.display = im ? 'none' : '';
   if (im && im.stackId !== st.stackId && st.stacks.some(s => s.id === im.stackId)) { st.stackId = im.stackId; $('stackSel').value = st.stackId; stackChanged(false); } domainUi();
   $('rot').value = im ? im.rot : 0; $('rotOut').textContent = (im ? im.rot : 0).toFixed(2) + '°';
   if (typeof preUi === 'function') preUi(); if (im) { $('barUm').value = im.barUm; $('pxTyped').value = im.pxTyped > 0 ? im.pxTyped : ''; $('reviewed').checked = !!im.reviewed; { const lay = (im.domain || 'soldering') === 'soldering'; $('reviewed').disabled = !lay && !im.reviewed; $('reviewed').title = lay ? '' : 'Training for this domain needs hand-corrected region masks (coming): Validated is off for now'; } $('cond').value = im.cond || ''; $('sample').value = im.sample || ''; $('sn').value = im.sn || ''; sidUi(); trainStateUi(); } if (typeof tcUi === 'function') tcUi();
@@ -3539,7 +3543,7 @@ async function analyse(im) {
   if (!DETECT(im.domain || 'soldering')) return;
   if (im.busy) { im.again = true; return; }
   im.busy = true; im.again = false; im.err = ''; setState('Detecting ' + im.name + '…', true); renderThumbs();
-  const s = stack(); im.stackId = s.id;
+  const s = imStack(im); im.stackId = s.id; // the image's own stack: another image may be on screen
   try {
     const out = await call({ op: 'analyse', key: im.key, rot: im.rot, pxTyped: im.pxTyped, barUm: im.barUm, removeGreen: psOf(im).removeGreen, pre: im.pre || null, wantWork: im.rot !== 0 && im.work === im.src,
       params: s.builtin ? Object.assign({}, psOf(im).params, { edge: s.edge || psOf(im).edge }) : null, domain: im.domain || 'soldering', stack: s.builtin ? null : { name: s.name, layers: s.layers, lines: s.lines, edge: psOf(im).edge, crimp: !!s.crimp }, corr: (im.unetCorr || []).concat(im.corr) });
@@ -3615,8 +3619,8 @@ function draw() { legendUi(); domToolsUi();
 function drawLines(o, im, z, ox, oy, lw, screen) {
   const r = im.res; if (!r || (r.domain && DUI(r.domain).lines === false)) return; const f = r.f, W = r.W, step = Math.max(1, Math.floor(0.7 / (z * f)));
   const L = lineNames(); o.lineJoin = 'round';
-  for (const l of L) { const k = l.k; if (l.hide || st.view.show[k] === false || !r.b[k]) continue;
-    const yb = r.b[k], ph = r.placeholder ? r.placeholder[k] : null, wk = screen && st.view.weak ? weakOf(r, k) : null, seg = i => (ph && ph[i]) ? 2 : 0; o.lineWidth = lw;
+  for (const l of L) { const k = l.k; if (l.hide || psOf(im).view.show[k] === false || !r.b[k]) continue;
+    const yb = r.b[k], ph = r.placeholder ? r.placeholder[k] : null, wk = screen && psOf(im).view.weak ? weakOf(r, k) : null, seg = i => (ph && ph[i]) ? 2 : 0; o.lineWidth = lw;
     if (wk) { o.save(); o.strokeStyle = l.c; o.globalAlpha = 0.28; o.lineWidth = Math.max(7, 5 * lw); o.lineCap = 'butt'; o.setLineDash([]); let x = 0; // weak stretches: soft band behind the solid line (screen only, View > Show weak edges)
       while (x < W) { if (!wk[x]) { x++; continue; } let x2 = x; while (x2 < W && wk[x2]) x2++; o.beginPath(); for (let i = x; i < x2; i += step) { const X = (i + 0.5) * f * z + ox, Y = (yb[i] + 0.5) * f * z + oy; i === x ? o.moveTo(X, Y) : o.lineTo(X, Y); } o.stroke(); x = x2; } o.restore(); }
     o.strokeStyle = l.c;
@@ -3633,7 +3637,7 @@ function drawLines(o, im, z, ox, oy, lw, screen) {
         const x0 = Math.min(W - 1, i * step), x1 = Math.max(x0 + 1 / (f * z), Math.min(W, (e + 1) * step)), X = x => x * f * z + ox, at = (L, x) => L[Math.min(W - 1, Math.floor(x))] * f * z + oy; o.beginPath(); o.moveTo(X(x0), at(A, x0));
         for (let x = x0 + step; x < x1; x += step) o.lineTo(X(x), at(A, x)); o.lineTo(X(x1), at(A, x1)); o.lineTo(X(x1), at(B, x1)); for (let x = x1 - step; x > x0; x -= step) o.lineTo(X(x), at(B, x)); o.lineTo(X(x0), at(B, x0)); o.closePath(); o.fill(); i = e; } });
     o.restore(); }
-  if (st.view.nums) { const x = Math.floor(W * 0.93), fs = screen ? 14 : Math.max(24, Math.round(im.work.width / 70)); o.font = `700 ${fs}px Archivo, sans-serif`; o.fillStyle = '#ffeb3b'; o.strokeStyle = 'rgba(0,0,0,.6)'; o.lineWidth = 3;
+  if (psOf(im).view.nums) { const x = Math.floor(W * 0.93), fs = screen ? 14 : Math.max(24, Math.round(im.work.width / 70)); o.font = `700 ${fs}px Archivo, sans-serif`; o.fillStyle = '#ffeb3b'; o.strokeStyle = 'rgba(0,0,0,.6)'; o.lineWidth = 3;
     const ys = layerMids(r, x); ys.forEach(([y, lab], i) => { const X = (x + 0.5) * f * z + ox + (i % 2) * fs, Y = y * f * z + oy + fs / 3; o.strokeText(lab, X, Y); o.fillText(lab, X, Y); }); }
 }
 // weak edge: columns where the line has no clear edge (only GREY_RANGE lines are rated); a contour on that line overrides it, unless the domain module rated it (r.ratedCont)
@@ -3977,12 +3981,12 @@ $('toolSeg').onclick = e => { const b = e.target.closest('button'); if (!b) retu
   const xt = domTool(st.tool); if (xt && xt.view) { const v = document.querySelector('#viewSeg [data-v=' + xt.view + ']'); if (v && st.view.mode !== xt.view) v.click(); }
   if (st.tool !== 'pan' && st.tool !== 'measure' && !xt) { document.querySelector('#tabs [data-tab=fix]').click(); } st.draft = null; draftChanged(); if (xt) showHint(xt.hint || ''); draw(); };
 $('fitBtn').onclick = () => { fit(); draw(); }; $('oneBtn').onclick = () => { const w = stage.clientWidth, h = stage.clientHeight, im = cur(); if (!im) return; const cx = (w / 2 - st.ox) / st.z, cy = (h / 2 - st.oy) / st.z; st.z = 1; st.ox = w / 2 - cx; st.oy = h / 2 - cy; draw(); };
-$('stackSel').onchange = e => { st.stackId = e.target.value; if (!isCrimpStack(st.stackId)) LS.set('imc.stackSolder', st.stackId); const im = cur(); if (im) im.stackChosen = true; stackChanged(true); };
+$('stackSel').onchange = e => { st.stackId = e.target.value; if (cur()) cur().stackId = st.stackId; /* the stack chosen belongs to the image on screen */ if (!isCrimpStack(st.stackId)) LS.set('imc.stackSolder', st.stackId); const im = cur(); if (im) im.stackChosen = true; stackChanged(true); };
 $('stNew').onclick = openTemplates;
 $('stEdit').onclick = () => { const s = stack(); if (s.builtin) { const c = IMC.stackSample3Generic(); openEditor(c, true); } else openEditor(s, false); };
 $('stDup').onclick = () => { const s = stack(), c = s.builtin ? IMC.stackSample3Generic() : JSON.parse(JSON.stringify(s)); delete c.replaces; if (!s.builtin) c.name = 'Copy of ' + s.name; openEditor(c, true); };
 $('stDel').onclick = async () => { const s = stack(); if (s.builtin || s.ready) return; if ($('stDel').dataset.arm !== s.id) { $('stDel').dataset.arm = s.id; $('stDel').textContent = 'Click again to delete'; setTimeout(() => { $('stDel').dataset.arm = ''; $('stDel').textContent = 'Delete'; }, 3000); return; }
-  $('stDel').dataset.arm = ''; $('stDel').textContent = 'Delete'; st.stacks = st.stacks.filter(x => x !== s); await persistStack(s, true); st.stackId = 'builtin-sample3'; renderStackSel(); stackChanged(true); toast('Stack deleted'); };
+  $('stDel').dataset.arm = ''; $('stDel').textContent = 'Delete'; st.stacks = st.stacks.filter(x => x !== s); await persistStack(s, true); st.stackId = 'builtin-sample3'; for (const o of st.imgs) if (o.stackId === s.id) o.stackId = st.stackId; renderStackSel(); stackChanged(true); toast('Stack deleted'); };
 $('stImp').onclick = () => $('stackIn').click();
 $('stackIn').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const s = IMC.parseStack(await f.text()); if (s.builtin) { toast('That file describes the built-in stack'); return; } openEditor(s, true); } catch (err) { toast('Cannot read: ' + err.message); } };
 $('edLayers').addEventListener('input', edInput); $('edLines').addEventListener('input', edInput); $('edLines').addEventListener('change', edInput);
@@ -4060,7 +4064,7 @@ $('saveSet').onclick = () => saveFile('IMC_settings.json', new Blob([JSON.string
 $('loadSet').onclick = () => $('setIn').click();
 $('setIn').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const o = JSON.parse(await f.text()); if (o.params) { st.params = Object.assign(IMC.defaultParams(), o.params); for (const k of ['tCu', 'tNiB', 'tIMC', 'tVoid', 'tDark']) if (st.params[k] === null) st.params[k] = NaN; saveParams(); renderAdv(); $('mode').value = st.params.mode; }
   if (o.view) { Object.assign(st.view, o.view); saveView(); } if (o.barUm) { st.barUm = o.barUm; $('barUm').value = o.barUm; } st.pxTyped = o.pxTyped || 0; $('pxTyped').value = st.pxTyped || '';
-  const s = st.stacks.find(x => x.name === o.stack); if (s) { st.stackId = s.id; $('stackSel').value = s.id; stackChanged(false); } const im = cur(); if (im && o.rotation != null) { im.rot = o.rotation; $('rot').value = im.rot; } schedule(); toast('Settings loaded'); } catch (err) { toast('Cannot read settings'); } };
+  const s = st.stacks.find(x => x.name === o.stack); if (s) { st.stackId = s.id; $('stackSel').value = s.id; if (cur()) cur().stackId = s.id; stackChanged(false); } const im = cur(); if (im && o.rotation != null) { im.rot = o.rotation; $('rot').value = im.rot; } schedule(); toast('Settings loaded'); } catch (err) { toast('Cannot read settings'); } };
 $('seriesCsv').onclick = () => saveFile('IMC_series.csv', new Blob([seriesCsv()], { type: 'text/csv' })); $('seriesCopy').onclick = () => copyText(seriesCsv());
 $('trainBtn').onclick = trainingZip;
 window.addEventListener('claude:export', e => { try { const rows = resultRows(cur()).map(x => ({ Layer: x.name, 'Mean (µm)': f2(x.st[0]), 'SD (µm)': f2(x.st[1]), Median: f2(x.st[2]) })); e.detail.setRows('#rt', rows); } catch (err) { } });
@@ -4199,7 +4203,7 @@ async function sha1Of(buf) {
   return [h0, h1, h2, h3, h4].map(x => (x >>> 0).toString(16).padStart(8, '0')).join('');
 }
 function wkRecord(im) {
-  const s = im.stackSnap || stack(), rows = resultRows(im);
+  const s = im.stackSnap || imStack(im), rows = resultRows(im);
   return { sha1: im.sha1, app: 'IMC layer studio', version: 2, appVersion: APP_VERSION, name: im.name, w: im.w, h: im.h, savedAt: new Date().toISOString(),
     rot: im.rot, barUm: im.barUm, pxTyped: im.pxTyped, pre: im.pre || null, removeGreen: psOf(im).removeGreen, domain: im.domain || 'soldering', stackId: s.id, stackName: s.name, stackText: s.builtin ? null : IMC.stackToText(s),
     params: s.builtin ? psOf(im).params : null, edge: psOf(im).edge, view: psView(psOf(im).view), corr: im.corr, ann: im.ann || [], measures: im.measures.map(m => ({ x1: m.x1, y1: m.y1, x2: m.x2, y2: m.y2, len: m.len, auto: m.auto })),
@@ -4223,6 +4227,7 @@ async function wkApply(im, r) {
     const now = psDefault(), ps = { params: structuredClone(now.params), edge: Object.assign({}, now.edge), removeGreen: now.removeGreen, view: structuredClone(now.view) };
     if (s && s.builtin && r.params) { ps.params = Object.assign(IMC.defaultParams(), r.params); for (const k of ['tCu', 'tNiB', 'tIMC', 'tVoid', 'tDark']) if (ps.params[k] === null) ps.params[k] = NaN; }
     if (r.edge && typeof r.edge === 'object') ps.edge = { colour: !!r.edge.colour, dark: !!r.edge.dark, fc: !!r.edge.fc };
+    else { const e = LS.get('imc.edge.legacy', {}) || {}; ps.edge = { colour: !!e.colour, dark: !!e.dark, fc: !!e.fc }; } // work from 0.6.2 or older: edge options were one setting for the whole app, kept in this browser
     if (typeof r.removeGreen === 'boolean') ps.removeGreen = r.removeGreen;
     if (r.view && typeof r.view === 'object') Object.assign(ps.view, r.view, { lineW: st.view.lineW, mode: 'image' });
     im.ps = ps; if (im === st.psOwner) psLoad(ps); }
@@ -4676,7 +4681,7 @@ function unetUi() {
   $('unetRun').disabled = !m || (chk && !chk.startsWith('warn:')) || !cur(); const im = cur(); $('unetState').textContent = im && im.unetCorr ? `U-Net lines in use on this image (${esc(im.unetModel || 'model')}${im.unetSec ? `, ${im.unetSec} s` : ''}). Your corrections are applied on top.` : '';
 }
 async function runUnet(im) {
-  if (!UN.model) { toast('Load a U-Net model first'); return; } const s = stack(), chk = unetCheckAll(s); if (chk && !chk.startsWith('warn:')) { toast(chk); return; }
+  if (!UN.model) { toast('Load a U-Net model first'); return; } const s = imStack(im), chk = unetCheckAll(s); if (chk && !chk.startsWith('warn:')) { toast(chk); return; }
   for (let t = 0; t < 300 && (im.busy || !im.res); t++) await sleep(200); if (!im.res) { toast('Detection must run first (scale needed)'); return; }
   const inf = UN.model.info || {}, U = +inf.px_per_um > 0 ? +inf.px_per_um : 10, t0 = performance.now(), px = im.res.pxumOrig, sc = U / px, W = Math.max(16, Math.round(im.work.width * sc)), H = Math.max(16, Math.round(im.work.height * sc));
   setState('U-Net: preparing…', true);
@@ -4767,7 +4772,7 @@ async function exportValidated() {
   if (LIB.dir && await dirOk(true)) { try { const t = await LIB.dir.getDirectoryHandle('training', { create: true }); await writeFile(t, `validated_${stamp}.zip`, blob); toast(`${n} validated images saved in ${LIB.dirName}/training/validated_${stamp}.zip`); return; } catch (e) { } }
   await saveFile(`IMC_training_validated_${stamp}.zip`, blob); toast(`${n} validated images exported`);
 }
-$('detMethod').onchange = e => { UN.method = e.target.value; LS.set('imc.method', UN.method); unetUi(); const im = cur(); if (!im) return; if (UN.method === 'unet') { if (!im.unetCorr && UN.model) runUnet(im); } else if (im.unetCorr) { im.unetCorr = null; analyse(im); } };
+$('detMethod').onchange = e => { UN.method = e.target.value; LS.set('imc.method', UN.method); unetUi(); const im = cur(); if (!im) return; im.method = UN.method; if (UN.method === 'unet') { if (!im.unetCorr && UN.model) runUnet(im); } else if (im.unetCorr) { im.unetCorr = null; analyse(im); } };
 $('unetLoad').onclick = () => $('unetIn').click(); $('unetIn').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f && await unetLoadFile(f) && UN.method === 'unet' && cur() && unetOk(stack())) runUnet(cur()); };
 $('unetRun').onclick = () => { const im = cur(); if (im) runUnet(im); };
 $('libTrain').onclick = exportValidated;
@@ -4808,7 +4813,7 @@ function psUi() { // put the controls of the right panel to the values in st (af
   for (let i = 0; i < 4; i++) { $('fc' + i).value = st.view.fc[i]; $('fc' + i).nextElementSibling.textContent = st.view.fc[i]; }
   $('nums').checked = !!st.view.nums; $('weakShow').checked = !!st.view.weak; $('eBands').checked = !!st.view.eBands; renderLineLists();
 }
-$('psAll').onclick = () => { const im = cur(); if (!im) return; let n = 0; for (const o of st.imgs) if (o !== im) { o.ps = psSnap(); n++; if (o.res || o.err) analyse(o); } toast(n ? `Settings of this image applied to ${n} other open image${n > 1 ? 's' : ''}` : 'No other open image'); };
+$('psAll').onclick = () => { const im = cur(); if (!im) return; let n = 0; for (const o of st.imgs) if (o !== im) { o.ps = psSnap(); n++; analyse(o); } /* also images still detecting: analyse runs them again */ toast(n ? `Settings of this image applied to ${n} other open image${n > 1 ? 's' : ''}` : 'No other open image'); };
 // ------------------------------------------------------------------ start
 { const v = APP_VERSION, d = APP_DATE, dd = d ? new Date(d + 'T12:00:00') : null;
   $('appVer').textContent = (v ? 'v' + v.replace(/-test(\d+)$/, ' test $1') : '') + (dd && !isNaN(dd) ? ' · ' + dd.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }) : ''); }

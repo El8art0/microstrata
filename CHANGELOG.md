@@ -14,9 +14,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: `vX.
   They are saved in `work.json` and come back with the image. Before, a change on one image applied to all of them.
 - New drawing of the "By El Barto" signature in the header of the app and on the banner, with a transparent background.
 
+- Detection settings are no longer kept for the whole app: new images start from the defaults, or from the settings chosen or loaded just
+  before opening them. Work from before 0.6.3 does not hold the edge search options: it uses the last ones set in the same browser, otherwise off.
+
 ### Fixed
 - **Wrong layer stack**: "Detect on every open image" (all earlier versions) and "Apply scale to all open" (0.6.2) measured every open image
   with the stack of the image on screen. Images with another stack got wrong values, which were saved. Each image now keeps its own stack.
+- The settings file wrote a scale of 0 when the px/µm was typed, and **Load settings…** showed the scale of the file without using it.
 - When the two possible positions of the Cu6Sn5 line are the same, for example with a U-Net, the results no longer show a range such as
   "between 3.97 and 3.97 µm".
 
