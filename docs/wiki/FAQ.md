@@ -18,6 +18,9 @@ Compare the px/µm first, then the layer stack: the stacks added in version 0.6.
 **Are my images uploaded?**
 No. They are read and calculated in your browser. The app contacts GitHub only when you click **Check for updates**, and sends nothing about your work.
 
+**I used "Detect on every open image" in version 0.6.2 or earlier. Are my values right?**
+Yes, if all the open images had the same layer stack. If they had different stacks, the images were all measured with the stack of the image on screen. The same applies to **Apply scale to all open** in version 0.6.2. Reopen each image, check its **Layer stack** in **1 Set up**, choose the right one if needed, and run the detection again.
+
 **Where are my saved work, stacks and settings?**
 Your work and a copy of each image are in your main folder, if you chose one. The browser keeps them only for a short time: see [Library and saved work](Library-and-saved-work). Your own stacks and settings are in the browser, so export the stacks you want to keep.
 

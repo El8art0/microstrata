@@ -3503,7 +3503,7 @@ function domainStack(d, id) { // a stack that fits the domain: a module's own pr
 function domainUi() { const im = cur(), d = im ? im.domain || 'soldering' : null; $('domSel').value = d || LS.get('imc.domain', 'soldering'); $('domSel').disabled = !im; $('stackSec').hidden = !!d && !DETECT(d); $('domNote').textContent = d ? (DOM_NOTE[d] || 'No automatic detection for this domain yet.') : ''; if (im && !im.busy) setState(im.err || (im.res ? 'Done' : ''), false, !!im.err && DETECT(d)); for (const k of IMC.domainOrder) document.body.classList.toggle('dom-' + k, d === k); document.body.classList.toggle('dom-none', !!d && !DETECT(d));
   const sel = $('stackSel'); if (sel) for (const o of sel.options) o.hidden = !!d && stackDom(o.value) !== d; }
 // Settings chosen while no image is open (Set up, Load settings…) go to every image without its own settings opened in that batch (0.6.3).
-async function openFiles(files, noAsk) { if (!st.psOwner) st.psSeed = psSnap(); try { return await openFiles0(files, noAsk); } finally { st.psSeed = null; } }
+async function openFiles(files, noAsk) { if (!st.psOwner) st.psSeed = psSnap(); try { return await openFiles0(files, noAsk); } finally { if (st.psSeed) st.pxTyped = 0; st.psSeed = null; } } // a px/µm loaded with no image open goes to that batch only
 async function openFiles0(files, noAsk) {
   const nImg = [...files].filter(f => f.type.startsWith('image/') && !/\.(imcwork|json)$/i.test(f.name)).length; let dom = null;
   if (nImg && !noAsk) { dom = await askDomain(nImg); if (!dom) return; }
@@ -3887,13 +3887,13 @@ async function annotatedBlob(im) { const c = document.createElement('canvas'); c
 async function viewBlob(im, view) { const o = await call({ op: 'render', key: im.key, view, lo: psOf(im).view.eLo, hi: psOf(im).view.eHi, bands: psOf(im).view.eBands, sigma: psOf(im).view.eSig, fc: psOf(im).view.fc });
   const c = toCanvas(o.w, o.h, new Int32Array(o.buf)); let out = c; if (o.w !== im.work.width) { out = document.createElement('canvas'); out.width = im.work.width; out.height = im.work.height; const x = out.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(c, 0, 0, out.width, out.height); }
   return new Promise(r => out.toBlob(r, 'image/png')); }
-function settingsObj() { return { app: 'IMC layer studio', stack: stack().name, params: st.params, view: st.view, barUm: st.barUm, pxTyped: st.pxTyped, removeGreen: st.removeGreen, rotation: cur() ? cur().rot : 0 }; }
+function settingsObj(im = cur()) { const P = psOf(im); return { app: 'IMC layer studio', stack: imStack(im).name, params: P.params, edge: P.edge, view: P.view, barUm: im ? im.barUm : st.barUm, pxTyped: im ? im.pxTyped : st.pxTyped, removeGreen: P.removeGreen, rotation: im ? im.rot : 0 }; } // the settings of that image
 async function resultFiles(im, heavy) {
   const b = baseName(im), F = [], add = (path, data) => F.push({ path, data });
   add('results/' + b + (im.res.domain && DUI(im.res.domain).csv ? DUI(im.res.domain).csv(im.res).suffix : '_thickness.csv'), thicknessCsv(im)); add('results/' + b + '_summary.txt', summaryText(im)); add('results/' + b + '_condition.json', JSON.stringify({ format: 1, image: im.name, sha1: im.sha1 || null, condition: im.cond || '', test_condition: im.tc || null, sample: im.sample || '' }, null, 1));
   if (im.measures.length) add('results/' + b + '_spot_check.csv', 'layer,manual_um,auto_um,diff_um\n' + im.measures.map(m => [m.auto ? m.auto.layer : 'outside', m.len.toFixed(3), m.auto ? m.auto.um.toFixed(3) : '', m.auto ? (m.auto.um - m.len).toFixed(3) : ''].join(',')).join('\n') + '\n');
   add('stacks/' + b + '_stack.imcstack', IMC.stackToText(im.stackSnap));
-  add('annotations_settings/' + b + '_settings.json', JSON.stringify(settingsObj(), null, 1)); add('annotations_settings/' + b + '_annotations.json', JSON.stringify({ image: im.name, annotations: annList(im) }, null, 1));
+  add('annotations_settings/' + b + '_settings.json', JSON.stringify(settingsObj(im), null, 1)); add('annotations_settings/' + b + '_annotations.json', JSON.stringify({ image: im.name, annotations: annList(im) }, null, 1));
   add('annotations_settings/' + b + '_corrections.json', JSON.stringify(im.corr));
   if (heavy) { add('results/' + b + '_annotated.png', await annotatedBlob(im)); add('results/' + b + '_phase_map.png', await viewBlob(im, 'phase')); if (im.res.kind === 'builtin') add('results/' + b + '_false_colour.png', await viewBlob(im, 'false')); if (im.res.domain) for (const x of DUI(im.res.domain).images || []) add('results/' + b + x.suffix, await viewBlob(im, x.view)); }
   return F;
@@ -4063,7 +4063,9 @@ $('saveStack').onclick = () => { const s = stack(); saveFile(s.name.replace(/[^A
 $('saveSet').onclick = () => saveFile('IMC_settings.json', new Blob([JSON.stringify(settingsObj(), null, 1)], { type: 'application/json' }));
 $('loadSet').onclick = () => $('setIn').click();
 $('setIn').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const o = JSON.parse(await f.text()); if (o.params) { st.params = Object.assign(IMC.defaultParams(), o.params); for (const k of ['tCu', 'tNiB', 'tIMC', 'tVoid', 'tDark']) if (st.params[k] === null) st.params[k] = NaN; saveParams(); renderAdv(); $('mode').value = st.params.mode; }
-  if (o.view) { Object.assign(st.view, o.view); saveView(); } if (o.barUm) { st.barUm = o.barUm; $('barUm').value = o.barUm; } st.pxTyped = o.pxTyped || 0; $('pxTyped').value = st.pxTyped || '';
+  if (o.view) { Object.assign(st.view, o.view, { lineW: st.view.lineW }); saveView(); } if (o.edge && typeof o.edge === 'object') st.edge = { colour: !!o.edge.colour, dark: !!o.edge.dark, fc: !!o.edge.fc }; if (typeof o.removeGreen === 'boolean') st.removeGreen = o.removeGreen;
+  { const im = cur(), bar = o.barUm > 0 ? +o.barUm : null, px = o.pxTyped > 0 ? +o.pxTyped : 0; if (bar) st.barUm = bar; if (im) { if (bar) im.barUm = bar; im.pxTyped = px; } else st.pxTyped = px; /* scale on the image on screen; with no image open, for the images opened next */ $('barUm').value = im ? im.barUm : st.barUm; $('pxTyped').value = (im ? im.pxTyped : st.pxTyped) || ''; }
+  psUi();
   const s = st.stacks.find(x => x.name === o.stack); if (s) { st.stackId = s.id; $('stackSel').value = s.id; if (cur()) cur().stackId = s.id; stackChanged(false); } const im = cur(); if (im && o.rotation != null) { im.rot = o.rotation; $('rot').value = im.rot; } schedule(); toast('Settings loaded'); } catch (err) { toast('Cannot read settings'); } };
 $('seriesCsv').onclick = () => saveFile('IMC_series.csv', new Blob([seriesCsv()], { type: 'text/csv' })); $('seriesCopy').onclick = () => copyText(seriesCsv());
 $('trainBtn').onclick = trainingZip;

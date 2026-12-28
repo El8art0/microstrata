@@ -1,7 +1,7 @@
 # MicroStrata measurement methods
 
 This folder describes every method MicroStrata uses to measure a cross-section picture, with the maths, so that an expert can check it.
-It describes version **0.6.2**. The code is the reference: each section names the function it describes (`core.js`, `domains/<id>/detect.js`, `app.js`, `worker.js`).
+It describes version **0.6.3**. The code is the reference: each section names the function it describes (`core.js`, `domains/<id>/detect.js`, `app.js`, `worker.js`).
 
 | File | Content |
 |---|---|

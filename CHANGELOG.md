@@ -13,7 +13,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: `vX.
 - Each image keeps its own settings in the right panel: detection mode, normalise, remove green, advanced values, edge search and view.
   They are saved in `work.json` and come back with the image. Before, a change on one image applied to all of them.
 - New drawing of the "By El Barto" signature in the header of the app and on the banner, with a transparent background.
-
 - Detection settings are no longer kept for the whole app: new images start from the defaults, or from the settings chosen or loaded just
   before opening them. Work from before 0.6.3 does not hold the edge search options: it uses the last ones set in the same browser, otherwise off.
 

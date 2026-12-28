@@ -28,7 +28,7 @@ The warning covers lines found by a grey range in a layer stack, the grain conto
 
 ## Known limits
 
-Read these before you use the values, in version 0.6.2:
+Read these before you use the values, in version 0.6.3:
 
 - **Scale**: uncertain by about 5 % until it is checked with a picture of a stage micrometer. Every thickness and area depends on it.
 - **No independent reference**: no separate hand trace confirms the thicknesses yet.
