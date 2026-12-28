@@ -197,6 +197,23 @@ async function builtInStack(tag, r, stack, image, dir) {
   } finally { await c.close(); }
 }
 
+// Each open image keeps its own stack and values when the buttons for all open images are used (wrong up to 0.6.2)
+async function ownStacks(r) {
+  const c = await newContext();
+  try {
+    const p = await start(c, 'new', r), pick = async n => { await p.locator('.thumb', { hasText: n }).first().click(); await p.waitForTimeout(500); await measured(p); };
+    const state = async () => ({ stack: await p.inputValue('#stackSel'), values: await values(p) });
+    await openImage(p); await p.selectOption('#stackSel', 'soldering-reflow-grain'); await p.waitForTimeout(500); await measured(p); const a = await state();
+    await openImage(p, AGED); await p.selectOption('#stackSel', 'builtin-sample3'); await p.waitForTimeout(500); await measured(p); const b = await state();
+    r.check('the two images have different stacks', a.stack !== b.stack);
+    await pick(NAME); r.same('first image after opening the second', await state(), a);
+    for (const button of ['#runAll', '#psAll']) {
+      await pick('sample3_aged'); await tab(p, 'setup'); await p.click(button); await p.waitForTimeout(6000); await measured(p);
+      r.same(`${button}: image on screen`, await state(), b); await pick(NAME); r.same(`${button}: other image`, await state(), a);
+    }
+  } finally { await c.close(); }
+}
+
 const keep = arg('--keep'), folder = keep || mkdtempSync(join(tmpdir(), 'imc-compat-'));
 async function testVersion(tag) {
   const r = report(), dir = join(folder, tag); mkdirSync(dir, { recursive: true });
@@ -209,6 +226,7 @@ async function testVersion(tag) {
   });
   await r.step(`${tag}: built-in reflow stack`, () => builtInStack(tag, r, 'reflow', IMAGE, dir));
   await r.step(`${tag}: built-in sample 3 stack`, () => builtInStack(tag, r, 'builtin-sample3', AGED, dir));
+  if (tag === next) await r.step(`${tag}: two open images with different stacks`, () => ownStacks(r));
   await context.close(); console.log(r.lines.join('\n')); return r.failed;
 }
 let failed = 0;

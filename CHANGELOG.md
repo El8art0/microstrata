@@ -15,6 +15,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: `vX.
 - New drawing of the "By El Barto" signature in the header of the app and on the banner, with a transparent background.
 
 ### Fixed
+- **Wrong layer stack**: "Detect on every open image" (all earlier versions) and "Apply scale to all open" (0.6.2) measured every open image
+  with the stack of the image on screen. Images with another stack got wrong values, which were saved. Each image now keeps its own stack.
 - When the two possible positions of the Cu6Sn5 line are the same, for example with a U-Net, the results no longer show a range such as
   "between 3.97 and 3.97 µm".
 
