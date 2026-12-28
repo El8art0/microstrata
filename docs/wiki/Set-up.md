@@ -64,7 +64,10 @@ Thickness is measured vertically, so tilted layers look slightly too thick. Clic
 
 ## Other options
 
+Since version 0.6.3, each image keeps its own settings: detection mode, **Normalise**, **Remove the green overlay**, advanced values, edge search and the display settings of **2 View**. Changing them on one image does not change the others. They are saved with the work on the image and come back when you reopen it. Only the line width is shared.
+
 - **Remove the green overlay**: ignores the green bar, labels and markers during detection. Keep it ticked.
-- **Detect on every open image**: runs the same settings on the whole series.
+- **Detect on every open image**: measures the whole series, each image with its own settings.
+- **Apply settings to all open**: copies the settings of the image you see to every other open image, and measures again the ones already measured.
 - **Edge search (test)**: three extra ways to look for the IMC / solder line, also in the toolbar: **Colour edge**, **False-colour pass** and **Skip dark spots**. They are off by default. Compare the result with them off before you trust it.
 - **Advanced detection settings**: fine tuning for the Sample 3 detector. **Reset to defaults** brings back the original values.

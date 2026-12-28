@@ -6,7 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: `vX.
 
 ## [0.6.3] - 2026-12-28
 
+### Added
+- **Apply settings to all open**: copies the settings of the image on screen to the other open images.
+
 ### Changed
+- Each image keeps its own settings in the right panel: detection mode, normalise, remove green, advanced values, edge search and view.
+  They are saved in `work.json` and come back with the image. Before, a change on one image applied to all of them.
 - New drawing of the "By El Barto" signature in the header of the app and on the banner, with a transparent background.
 
 ### Fixed

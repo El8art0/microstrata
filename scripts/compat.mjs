@@ -2,6 +2,7 @@
 // Usage: npm run compat                        (needs Chrome, and the git tags)
 //        npm run compat -- --keep <folder>     (also keeps the files made by each old version)
 //        npm run compat -- --app <file.html>   (tests another build of the app)
+//        npm run compat -- --only v0.6.2       (one version only, while fixing something)
 // The old versions come from their git tag, so a new release is covered as soon as it is published.
 import { chromium } from 'playwright-core';
 import { execFileSync } from 'node:child_process';
@@ -75,6 +76,7 @@ async function work(p, has) { // what the user sees of the work on the open imag
     ...(has.condition ? { test: await p.$$eval('#tcType, [data-tc=reflow] [data-k]', e => e.map(x => x.value)), sample: await p.inputValue('#sample') } : {}),
     ...(has.sn ? { sn: await p.inputValue('#sn') } : {}),
     ...(has.domain ? { domain: await p.inputValue('#domSel') } : {}), ...(has.pre ? { pre: [await p.isChecked('#preOn'), await p.inputValue('#preBright')] } : {}),
+    ...(has.own ? { own: [await p.inputValue('#vC'), await p.locator('#edgeSeg [data-e=colour].on').count(), await p.isChecked('#removeGreen')] } : {}), // settings of the image, since 0.6.3
     ...(has.note ? { note: await p.inputValue('[data-k=note]') } : {}) };
 }
 async function download(p, button, dir) { // since 0.6.0, exports go to exports/ in the main folder when there is one
@@ -100,12 +102,13 @@ async function openFromLibrary(p, name = NAME) { await tab(p, 'lib'); await p.lo
 // ---- 1. an old version makes the work
 async function makeWork(p, dir) {
   const has = { library: await p.locator('#tab-lib').count() > 0, compile: await p.locator('#tab-comp').count() > 0, condition: await p.locator('#tcType').count() > 0, note: await p.locator('[data-k=note]').count() > 0, sn: await p.locator('#sn').count() > 0,
-    domain: await p.locator('#domSel').count() > 0, pre: await p.locator('#preOn').count() > 0 };
+    domain: await p.locator('#domSel').count() > 0, pre: await p.locator('#preOn').count() > 0, own: await p.locator('#psAll').count() > 0 };
   const stackFile = join(dir, 'to_import.imcstack'), s = IMC.stackReflow(); s.name = STACK; writeFileSync(stackFile, IMC.stackToText(s)); await addStack(p, stackFile);
   if (has.library) { await tab(p, 'lib'); await p.click('#libChoose'); }
   await openImage(p);
   if (has.pre) { await tab(p, 'setup'); await p.check('#preOn'); await p.locator('#preBright').fill('10'); await p.waitForTimeout(1500); await measured(p); }
   await tab(p, 'view'); await p.locator('#lineW').fill('3');
+  if (has.own) { await p.locator('#vC').fill('130'); await p.click('#edgeSeg [data-e=colour]'); await p.waitForTimeout(500); await measured(p); await tab(p, 'setup'); await p.locator('#removeGreen').uncheck({ force: true }); await p.waitForTimeout(500); await measured(p); }
   const box = await p.locator('#stage').boundingBox(), at = (x, y) => [box.x + box.width * x, box.y + box.height * y];
   await tab(p, 'fix'); await p.locator('#pickLines input').first().check(); await p.click('#toolSeg [data-t=poly]');
   for (const x of [.3, .4, .5]) { await p.mouse.click(...at(x, .6)); await p.waitForTimeout(350); }
@@ -210,7 +213,7 @@ async function testVersion(tag) {
 }
 let failed = 0;
 try { // three versions at a time
-  const todo = [...tags]; await Promise.all([1, 2, 3].map(async () => { while (todo.length) { const n = await testVersion(todo.shift()); failed += n; } }));
+  const todo = arg('--only') ? tags.filter(t => t === arg('--only')) : [...tags]; await Promise.all([1, 2, 3].map(async () => { while (todo.length) { const n = await testVersion(todo.shift()); failed += n; } }));
 } finally { await browser.close(); server.close(); if (!keep) rmSync(folder, { recursive: true, force: true }); }
-console.log(failed ? `${failed} check(s) failed: this version does not open everything made by the earlier ones.` : `Work made by ${tags.join(', ')} opens correctly.`);
+console.log(failed ? `${failed} check(s) failed: this version does not open everything made by the earlier ones.` : `Work made by ${arg('--only') || tags.join(', ')} opens correctly.`);
 process.exit(failed ? 1 : 0);
